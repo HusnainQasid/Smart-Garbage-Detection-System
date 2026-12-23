@@ -1,0 +1,5 @@
+Repository URL from git remote get-url origin
+Final commit ID from git rev-parse origin/main after git fetch origin
+Team leader registration ID: F2024TF053
+Submission ZIP name: AI335L_F2024TF053_Project.zip
+Fill in URL and SHA in the submission copy after the last merge.
