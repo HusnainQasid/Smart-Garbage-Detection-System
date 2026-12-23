@@ -1,0 +1,22 @@
+# Core Deep Learning Stack (Python 3.11 verified)
+ultralytics>=8.3.0
+torch>=2.2.0
+torchvision>=0.17.0
+numpy>=1.26.0,<2.3.0
+
+# Computer Vision & Visualization
+opencv-python>=4.9.0
+pillow>=10.3.0
+matplotlib>=3.8.0
+
+# Data Processing & Utilities
+pandas>=2.2.0
+PyYAML>=6.0.1
+scikit-learn>=1.4.0
+
+# Web Application
+streamlit>=1.35.0
+
+# Notebooks
+jupyter>=1.0.0
+ipykernel>=6.29.0
