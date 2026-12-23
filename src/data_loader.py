@@ -464,3 +464,144 @@ def yolo_norm_to_xyxy_pixels(
     return np.stack([x1, y1, x2, y2], axis=-1).astype(np.float32)
 
 
+def build_tf_dataset(
+    records: List[SampleRecord],
+    image_size: int = DEFAULT_IMAGE_SIZE,
+    batch_size: int = 8,
+    shuffle: bool = False,
+    augment_fn=None,
+    seed: int = RANDOM_SEED,
+):
+    """Build a KerasCV-compatible tf.data.Dataset yielding padded bounding_boxes dicts.
+
+    Images are float32 in [0, 255] and boxes are pixel 'xyxy' in [0, image_size],
+    matching keras_cv.models.YOLOV8Detector(..., bounding_box_format='xyxy').
+    """
+    import keras_cv
+    import tensorflow as tf
+
+    def _generator():
+        for rec in records:
+            img = Image.open(rec.image_path).convert("RGB")
+            orig_w, orig_h = img.size
+            img_arr = np.asarray(img, dtype=np.float32)
+            boxes_xyxy = yolo_norm_to_xyxy_pixels(rec.boxes_xywh_norm, orig_w, orig_h)
+            yield {
+                "images": img_arr,
+                "bounding_boxes": {
+                    "boxes": boxes_xyxy,
+                    "classes": rec.classes.astype(np.float32),
+                },
+            }
+
+    output_signature = {
+        "images": tf.TensorSpec(shape=(None, None, 3), dtype=tf.float32),
+        "bounding_boxes": {
+            "boxes": tf.TensorSpec(shape=(None, 4), dtype=tf.float32),
+            "classes": tf.TensorSpec(shape=(None,), dtype=tf.float32),
+        },
+    }
+
+    ds = tf.data.Dataset.from_generator(_generator, output_signature=output_signature)
+    if shuffle:
+        ds = ds.shuffle(buffer_size=min(len(records), 512), seed=seed, reshuffle_each_iteration=True)
+
+    resizer = keras_cv.layers.Resizing(
+        height=image_size,
+        width=image_size,
+        pad_to_aspect_ratio=True,
+        bounding_box_format="xyxy",
+    )
+    ds = ds.map(resizer, num_parallel_calls=tf.data.AUTOTUNE)
+    ds = ds.ragged_batch(batch_size, drop_remainder=False)
+
+    if augment_fn is not None:
+        ds = ds.map(augment_fn, num_parallel_calls=tf.data.AUTOTUNE)
+
+    def _to_dense_tuple(inputs):
+        boxes = keras_cv.bounding_box.to_dense(inputs["bounding_boxes"], max_boxes=400)
+        return inputs["images"], boxes
+
+    ds = ds.map(_to_dense_tuple, num_parallel_calls=tf.data.AUTOTUNE)
+    return ds.prefetch(tf.data.AUTOTUNE)
+
+
+def export_ultralytics_dataset_yaml(
+    dataset_dir: Path,
+    output_dir: Path,
+    use_stratified: bool = True,
+    max_train_samples: Optional[int] = None,
+    max_val_samples: Optional[int] = None,
+    max_boxes_per_image: Optional[int] = 40,
+    seed: int = RANDOM_SEED,
+) -> Tuple[Path, Dict[str, int]]:
+    """Export stratified split image lists and a YOLO data.yaml without duplicating images.
+
+    Filters out corrupted/empty-label images and optionally skips ultra-noisy images
+    with excessive overlapping boxes (> max_boxes_per_image) that destabilize localization.
+    """
+    import yaml
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    split_limits = {"train": max_train_samples, "valid": max_val_samples, "test": None}
+    stats: Dict[str, int] = {"skipped_noisy_images": 0}
+
+    split_txt_paths: Dict[str, str] = {}
+    for split_name in ("train", "valid", "test"):
+        records = load_split_records(
+            dataset_dir,
+            split_name,
+            max_samples=split_limits[split_name],
+            seed=seed,
+            use_stratified=use_stratified,
+        )
+        lines: List[str] = []
+        for rec in records:
+            if (
+                split_name in ("train", "valid")
+                and max_boxes_per_image is not None
+                and max_boxes_per_image > 0
+                and len(rec.boxes_xywh_norm) > max_boxes_per_image
+            ):
+                stats["skipped_noisy_images"] += 1
+                continue
+            lines.append(str(rec.image_path.resolve()))
+
+        txt_path = output_dir / f"{split_name}.txt"
+        txt_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+        split_txt_paths[split_name] = str(txt_path.resolve())
+        stats[f"{split_name}_images"] = len(lines)
+
+    yaml_payload = {
+        "train": split_txt_paths["train"],
+        "val": split_txt_paths["valid"],
+        "test": split_txt_paths["test"],
+        "nc": NUM_CLASSES,
+        "names": {idx: name for idx, name in enumerate(CLASS_NAMES)},
+    }
+    yaml_path = output_dir / "waste_data.yaml"
+    yaml_path.write_text(yaml.safe_dump(yaml_payload, sort_keys=False), encoding="utf-8")
+    return yaml_path, stats
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Audit the Smart Waste YOLO dataset.")
+    parser.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET_DIR)
+    parser.add_argument("--audit", action="store_true", help="Run full dataset audit and save figures.")
+    parser.add_argument("--stratify", action="store_true", help="Build stratified 70/20/10 split manifest.")
+    args = parser.parse_args()
+
+    if args.audit:
+        summary = audit_dataset(args.dataset_dir, save_outputs=True)
+        print(json.dumps(summary, indent=2))
+    if args.stratify:
+        strat = create_stratified_split_manifest(args.dataset_dir)
+        print(json.dumps(strat, indent=2))
+    if not args.audit and not args.stratify:
+        for split in ("train", "valid", "test"):
+            recs = load_split_records(args.dataset_dir, split, max_samples=5)
+            print(f"{split}: loaded {len(recs)} sample records")
+
+
+if __name__ == "__main__":
+    main()
