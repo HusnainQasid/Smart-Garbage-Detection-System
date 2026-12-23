@@ -1,0 +1,237 @@
+{
+  "variant": "B",
+  "display_name": "Variant B - Higher Capacity (YOLOv8s)",
+  "split": "test",
+  "num_evaluated_images": 725,
+  "image_size": 512,
+  "confidence_threshold": 0.25,
+  "iou_threshold": 0.5,
+  "checkpoint_size_mb": 21.46,
+  "total_params": 11137922,
+  "avg_latency_ms": 20.79,
+  "fps": 48.11,
+  "precision": 0.5812,
+  "recall": 0.3084,
+  "f1_score": 0.403,
+  "mAP_50": 0.4172,
+  "mAP_50_95": 0.3124,
+  "per_class_AP50": {
+    "BIODEGRADABLE": 0.1829,
+    "CARDBOARD": 0.3797,
+    "GLASS": 0.6879,
+    "METAL": 0.6091,
+    "PAPER": 0.4316,
+    "PLASTIC": 0.2121
+  },
+  "true_positives": 1692,
+  "false_positives": 1219,
+  "total_ground_truth_boxes": 5487,
+  "failure_cases": [
+    {
+      "case_id": 1,
+      "image": "biodegradable1010_jpg.rf.c6e778e85c2b6e1e86556ab9e15fbea9.jpg",
+      "reason": "Extra false-positive detections",
+      "gt_classes": [
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.55,
+        0.428,
+        0.392,
+        0.317,
+        0.316,
+        0.258
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_01_biodegradable1010_jpg.rf.c6e77.png"
+    },
+    {
+      "case_id": 2,
+      "image": "biodegradable1019_jpg.rf.8c9dc0eae9ec57938b89559eff173d61.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC",
+        "BIODEGRADABLE"
+      ],
+      "pred_scores": [
+        0.535,
+        0.403
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_02_biodegradable1019_jpg.rf.8c9dc.png"
+    },
+    {
+      "case_id": 3,
+      "image": "biodegradable1043_jpg.rf.a64b517a96259a481758045e85fc4ea2.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.59
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_03_biodegradable1043_jpg.rf.a64b5.png"
+    },
+    {
+      "case_id": 4,
+      "image": "biodegradable1101_jpg.rf.af7708cfa03ebb947052a38f25cc79b5.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "METAL",
+        "GLASS"
+      ],
+      "pred_classes": [
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC",
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.583,
+        0.475,
+        0.424,
+        0.37,
+        0.354,
+        0.339,
+        0.256
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_04_biodegradable1101_jpg.rf.af770.png"
+    },
+    {
+      "case_id": 5,
+      "image": "biodegradable111_jpg.rf.86f10341cdfd6b4b2fe6c583ea2dbf64.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.824
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_05_biodegradable111_jpg.rf.86f103.png"
+    },
+    {
+      "case_id": 6,
+      "image": "biodegradable1124_jpg.rf.36ca1e2332f1aabfc833242d61498e56.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.571
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_06_biodegradable1124_jpg.rf.36ca1.png"
+    },
+    {
+      "case_id": 7,
+      "image": "biodegradable1143_jpg.rf.6f0fcfa4bf008aab443de31f5de1cdae.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "PLASTIC",
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.702,
+        0.332
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_07_biodegradable1143_jpg.rf.6f0fc.png"
+    },
+    {
+      "case_id": 8,
+      "image": "biodegradable116_jpg.rf.38c4f3a64b1237110934ff6625279932.jpg",
+      "reason": "Class confusion / partial miss",
+      "gt_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE"
+      ],
+      "pred_classes": [
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "BIODEGRADABLE",
+        "PLASTIC"
+      ],
+      "pred_scores": [
+        0.828,
+        0.814,
+        0.81,
+        0.793,
+        0.79,
+        0.776,
+        0.77,
+        0.725,
+        0.71,
+        0.7,
+        0.682,
+        0.653,
+        0.591,
+        0.577,
+        0.272
+      ],
+      "figure_path": "/content/smart_garbage_detection_system/results/failures/variant_b/failure_08_biodegradable116_jpg.rf.38c4f3.png"
+    }
+  ]
+}
