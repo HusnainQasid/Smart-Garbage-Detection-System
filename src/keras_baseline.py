@@ -112,3 +112,140 @@ def build_keras_sequential_cnn(
     return model
 
 
+def _plot_keras_curves(history_dict: dict, output_path: Path) -> None:
+    """Plot training and validation loss and accuracy curves for the Keras Sequential CNN."""
+    epochs = range(1, len(history_dict.get("loss", [])) + 1)
+    if not epochs:
+        return
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+    axes[0].plot(epochs, history_dict["loss"], marker="o", label="Train Loss")
+    if "val_loss" in history_dict:
+        axes[0].plot(epochs, history_dict["val_loss"], marker="s", label="Val Loss")
+    axes[0].set_title("Keras Sequential CNN — Loss")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].grid(True, linestyle="--", alpha=0.4)
+    axes[0].legend()
+
+    if "accuracy" in history_dict:
+        axes[1].plot(epochs, history_dict["accuracy"], marker="o", label="Train Acc")
+    if "val_accuracy" in history_dict:
+        axes[1].plot(epochs, history_dict["val_accuracy"], marker="s", label="Val Acc")
+    axes[1].set_title("Keras Sequential CNN — Accuracy")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("Accuracy")
+    axes[1].set_ylim(0, 1.0)
+    axes[1].grid(True, linestyle="--", alpha=0.4)
+    axes[1].legend()
+
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+
+
+def _plot_confusion_matrix(cm: np.ndarray, output_path: Path) -> None:
+    """Save a clean confusion matrix heatmap for the Keras Sequential CNN."""
+    fig, ax = plt.subplots(figsize=(7.2, 6.0))
+    im = ax.imshow(cm, interpolation="nearest", cmap=plt.cm.Blues)
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+
+    ax.set(
+        xticks=np.arange(len(CLASS_NAMES)),
+        yticks=np.arange(len(CLASS_NAMES)),
+        xticklabels=CLASS_NAMES,
+        yticklabels=CLASS_NAMES,
+        ylabel="True Class",
+        xlabel="Predicted Class",
+        title="Keras Sequential CNN — Test Confusion Matrix",
+    )
+    plt.setp(ax.get_xticklabels(), rotation=30, ha="right")
+
+    thresh = cm.max() / 2.0 if cm.size else 0.0
+    for i in range(cm.shape[0]):
+        for j in range(cm.shape[1]):
+            ax.text(
+                j,
+                i,
+                format(int(cm[i, j]), "d"),
+                ha="center",
+                va="center",
+                color="white" if cm[i, j] > thresh else "black",
+                fontsize=8,
+            )
+
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+
+
+def run_keras_baseline(
+    dataset_dir: Path = DEFAULT_DATASET_DIR,
+    epochs: int = 15,
+    crop_size: int = 160,
+    batch_size: int = 32,
+    learning_rate: float = 1e-3,
+    max_train_crops: Optional[int] = 6000,
+    max_val_crops: Optional[int] = 1500,
+    max_test_crops: Optional[int] = 1000,
+    seed: int = RANDOM_SEED,
+) -> Dict[str, object]:
+    """Train and evaluate the TensorFlow/Keras Sequential CNN on the same stratified split."""
+    import tensorflow as tf
+    from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, precision_recall_fscore_support
+
+    ensure_output_dirs()
+    set_global_seed(seed)
+
+    train_records = load_split_records(dataset_dir, "train", seed=seed, use_stratified=True)
+    val_records = load_split_records(dataset_dir, "valid", seed=seed, use_stratified=True)
+    test_records = load_split_records(dataset_dir, "test", seed=seed, use_stratified=True)
+
+    x_train, y_train = _extract_cropped_samples(train_records, crop_size=crop_size, max_crops=max_train_crops, seed=seed)
+    x_val, y_val = _extract_cropped_samples(val_records, crop_size=crop_size, max_crops=max_val_crops, seed=seed)
+    x_test, y_test = _extract_cropped_samples(test_records, crop_size=crop_size, max_crops=max_test_crops, seed=seed)
+
+    if len(x_train) == 0 or len(x_val) == 0 or len(x_test) == 0:
+        raise RuntimeError(f"Empty cropped samples from {dataset_dir}")
+
+    model = build_keras_sequential_cnn(crop_size=crop_size, learning_rate=learning_rate, seed=seed)
+
+    ckpt_path = MODELS_DIR / "keras_sequential_cnn.keras"
+    callbacks = [
+        tf.keras.callbacks.ModelCheckpoint(
+            filepath=str(ckpt_path),
+            monitor="val_accuracy",
+            mode="max",
+            save_best_only=True,
+            verbose=1,
+        ),
+        tf.keras.callbacks.EarlyStopping(
+            monitor="val_loss",
+            patience=4,
+            restore_best_weights=True,
+            verbose=1,
+        ),
+        tf.keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss",
+            factor=0.5,
+            patience=2,
+            min_lr=1e-6,
+            verbose=1,
+        ),
+    ]
+
+    t0 = time.perf_counter()
+    history = model.fit(
+        x_train,
+        y_train,
+        validation_data=(x_val, y_val),
+        epochs=epochs,
+        batch_size=batch_size,
+        callbacks=callbacks,
+        verbose=1,
+    )
+    train_seconds = time.perf_counter() - t0
+
+    hist_clean = {k: [float(v) for v in vals] for k, vals in history.history.items()}
+    _plot_keras_curves(hist_clean, FIGURES_DIR / "learning_curves_keras_cnn.png")
+    return hist_clean
