@@ -1,0 +1,26 @@
+{
+  "candidate": "Sliding-Window CNN Detector (Theoretical Lecture Cost Formula)",
+  "image_size": 512,
+  "stride_ratio": 0.25,
+  "per_scale": [
+    {
+      "window_size": 64,
+      "stride": 16,
+      "windows": 841
+    },
+    {
+      "window_size": 128,
+      "stride": 32,
+      "windows": 169
+    },
+    {
+      "window_size": 256,
+      "stride": 64,
+      "windows": 25
+    }
+  ],
+  "total_windows_per_image": 1035,
+  "single_crop_latency_ms": 84.816,
+  "estimated_total_latency_ms": 87784.47,
+  "estimated_fps": 0.0114
+}
