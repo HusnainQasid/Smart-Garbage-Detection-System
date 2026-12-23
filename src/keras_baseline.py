@@ -64,3 +64,51 @@ def _extract_cropped_samples(
     return np.asarray(images, dtype=np.float32), np.asarray(labels, dtype=np.int32)
 
 
+def build_keras_sequential_cnn(
+    crop_size: int = 160,
+    num_classes: int = NUM_CLASSES,
+    learning_rate: float = 1e-3,
+    seed: int = RANDOM_SEED,
+):
+    """Build a TensorFlow/Keras Sequential API CNN using MobileNetV2 transfer learning."""
+    import tensorflow as tf
+
+    augmentation = tf.keras.Sequential(
+        [
+            tf.keras.layers.RandomFlip("horizontal", seed=seed),
+            tf.keras.layers.RandomRotation(0.08, seed=seed),
+            tf.keras.layers.RandomZoom(0.10, seed=seed),
+        ],
+        name="waste_crop_augmentation",
+    )
+
+    backbone = tf.keras.applications.MobileNetV2(
+        input_shape=(crop_size, crop_size, 3),
+        include_top=False,
+        weights="imagenet",
+    )
+    backbone.trainable = False
+
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(crop_size, crop_size, 3)),
+            augmentation,
+            tf.keras.layers.Rescaling(scale=1.0 / 127.5, offset=-1.0),
+            backbone,
+            tf.keras.layers.GlobalAveragePooling2D(),
+            tf.keras.layers.Dropout(0.30, seed=seed),
+            tf.keras.layers.Dense(128, activation="relu"),
+            tf.keras.layers.Dropout(0.20, seed=seed),
+            tf.keras.layers.Dense(num_classes, activation="softmax"),
+        ],
+        name="keras_sequential_mobilenetv2",
+    )
+
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=learning_rate),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"],
+    )
+    return model
+
+
