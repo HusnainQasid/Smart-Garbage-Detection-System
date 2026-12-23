@@ -179,6 +179,41 @@ def _plot_confusion_matrix(cm: np.ndarray, output_path: Path) -> None:
     plt.close(fig)
 
 
+def compute_sliding_window_cost(
+    image_size: int = 512,
+    window_sizes: Tuple[int, ...] = (64, 128, 256),
+    stride_ratio: float = 0.25,
+    single_crop_latency_ms: float = 15.0,
+) -> Dict[str, object]:
+    """Compute theoretical sliding-window detector cost using the lecture cost formula.
+
+    Total windows W = sum_s ((floor((H - s) / stride) + 1) * (floor((W - s) / stride) + 1)).
+    """
+    per_scale = []
+    total_windows = 0
+    for win in window_sizes:
+        stride = max(1, int(round(win * stride_ratio)))
+        steps = max(1, (image_size - win) // stride + 1)
+        windows = steps * steps
+        total_windows += windows
+        per_scale.append({"window_size": win, "stride": stride, "windows": windows})
+
+    est_latency_ms = total_windows * single_crop_latency_ms
+    payload = {
+        "candidate": "Sliding-Window CNN Detector (Theoretical Lecture Cost Formula)",
+        "image_size": image_size,
+        "stride_ratio": stride_ratio,
+        "per_scale": per_scale,
+        "total_windows_per_image": total_windows,
+        "single_crop_latency_ms": round(float(single_crop_latency_ms), 3),
+        "estimated_total_latency_ms": round(float(est_latency_ms), 2),
+        "estimated_fps": round(1000.0 / max(est_latency_ms, 1e-6), 4),
+    }
+    out_path = METRICS_DIR / "sliding_window_cost.json"
+    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return payload
+
+
 def run_keras_baseline(
     dataset_dir: Path = DEFAULT_DATASET_DIR,
     epochs: int = 15,
