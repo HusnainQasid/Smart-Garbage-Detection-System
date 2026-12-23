@@ -283,4 +283,98 @@ def run_keras_baseline(
 
     hist_clean = {k: [float(v) for v in vals] for k, vals in history.history.items()}
     _plot_keras_curves(hist_clean, FIGURES_DIR / "learning_curves_keras_cnn.png")
-    return hist_clean
+
+    # Warmup + single-crop latency measurement
+    _ = model.predict(x_test[:1], verbose=0)
+    latencies_ms: List[float] = []
+    sample_count = min(len(x_test), 100)
+    for i in range(sample_count):
+        t_inf = time.perf_counter()
+        _ = model.predict(x_test[i : i + 1], verbose=0)
+        latencies_ms.append((time.perf_counter() - t_inf) * 1000.0)
+    avg_crop_ms = float(np.mean(latencies_ms))
+
+    probs = model.predict(x_test, batch_size=batch_size, verbose=0)
+    y_pred = np.argmax(probs, axis=1)
+
+    acc = float(accuracy_score(y_test, y_pred))
+    prec, rec, f1, _ = precision_recall_fscore_support(y_test, y_pred, average="macro", zero_division=0)
+    cm = confusion_matrix(y_test, y_pred, labels=list(range(NUM_CLASSES)))
+    _plot_confusion_matrix(cm, FIGURES_DIR / "confusion_matrix_keras_cnn.png")
+
+    report = classification_report(
+        y_test,
+        y_pred,
+        labels=list(range(NUM_CLASSES)),
+        target_names=CLASS_NAMES,
+        output_dict=True,
+        zero_division=0,
+    )
+
+    sw_cost = compute_sliding_window_cost(
+        image_size=512,
+        single_crop_latency_ms=avg_crop_ms,
+    )
+
+    total_params = int(model.count_params())
+    trainable_params = int(sum(int(np.prod(v.shape)) for v in model.trainable_weights))
+
+    summary = {
+        "candidate": "TensorFlow/Keras Sequential CNN (MobileNetV2 Transfer Learning)",
+        "framework": f"TensorFlow {tf.__version__} / Keras Sequential API",
+        "seed": seed,
+        "crop_size": crop_size,
+        "epochs_requested": epochs,
+        "epochs_ran": len(hist_clean.get("loss", [])),
+        "train_crops": int(len(x_train)),
+        "val_crops": int(len(x_val)),
+        "test_crops": int(len(x_test)),
+        "total_params": total_params,
+        "trainable_params": trainable_params,
+        "checkpoint_size_mb": round(ckpt_path.stat().st_size / (1024 * 1024), 3) if ckpt_path.exists() else 0.0,
+        "training_seconds": round(train_seconds, 2),
+        "avg_crop_latency_ms": round(avg_crop_ms, 2),
+        "test_accuracy": round(acc, 4),
+        "macro_precision": round(float(prec), 4),
+        "macro_recall": round(float(rec), 4),
+        "macro_f1": round(float(f1), 4),
+        "per_class_report": report,
+        "sliding_window_theoretical_cost": sw_cost,
+        "history": hist_clean,
+    }
+
+    out_json = METRICS_DIR / "eval_test_keras_cnn.json"
+    out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"Saved Keras Sequential CNN results to {out_json}")
+    print(f"Saved Sliding-Window theoretical cost to {METRICS_DIR / 'sliding_window_cost.json'}")
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run TensorFlow/Keras Sequential CNN baseline.")
+    parser.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET_DIR)
+    parser.add_argument("--epochs", type=int, default=15)
+    parser.add_argument("--crop-size", type=int, default=160)
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--learning-rate", type=float, default=1e-3)
+    parser.add_argument("--max-train-crops", type=int, default=6000)
+    parser.add_argument("--max-val-crops", type=int, default=1500)
+    parser.add_argument("--max-test-crops", type=int, default=1000)
+    parser.add_argument("--seed", type=int, default=RANDOM_SEED)
+    args = parser.parse_args()
+
+    run_keras_baseline(
+        dataset_dir=args.dataset_dir,
+        epochs=args.epochs,
+        crop_size=args.crop_size,
+        batch_size=args.batch_size,
+        learning_rate=args.learning_rate,
+        max_train_crops=args.max_train_crops if args.max_train_crops > 0 else None,
+        max_val_crops=args.max_val_crops if args.max_val_crops > 0 else None,
+        max_test_crops=args.max_test_crops if args.max_test_crops > 0 else None,
+        seed=args.seed,
+    )
+
+
+if __name__ == "__main__":
+    main()
