@@ -170,6 +170,78 @@ def load_split_records(
     return records
 
 
+def create_stratified_split_manifest(
+    dataset_dir: Path,
+    manifest_path: Path = STRATIFIED_MANIFEST_PATH,
+    seed: int = RANDOM_SEED,
+) -> Dict[str, object]:
+    """Create a stratified 70/20/10 train/valid/test manifest across all valid images.
+
+    Addresses class-imbalance / missing-class skew (e.g., 0 GLASS in raw test)
+    without duplicating or modifying the original dataset directory.
+    """
+    from sklearn.model_selection import StratifiedShuffleSplit
+
+    ensure_output_dirs()
+    all_items: List[Tuple[str, str, int, np.ndarray]] = []
+    for orig_split in ("train", "valid", "test"):
+        recs = load_split_records(dataset_dir, orig_split, use_stratified=False)
+        for rec in recs:
+            dominant_cls = Counter(rec.classes.tolist()).most_common(1)[0][0]
+            all_items.append(
+                (
+                    rec.image_path.relative_to(dataset_dir).as_posix(),
+                    rec.label_path.relative_to(dataset_dir).as_posix(),
+                    int(dominant_cls),
+                    rec.classes,
+                )
+            )
+
+    y = np.array([item[2] for item in all_items])
+    indices = np.arange(len(all_items))
+
+    sss1 = StratifiedShuffleSplit(n_splits=1, test_size=0.30, random_state=seed)
+    train_idx, temp_idx = next(sss1.split(indices, y))
+
+    sss2 = StratifiedShuffleSplit(n_splits=1, test_size=1.0 / 3.0, random_state=seed)
+    val_rel_idx, test_rel_idx = next(sss2.split(temp_idx, y[temp_idx]))
+    val_idx = temp_idx[val_rel_idx]
+    test_idx = temp_idx[test_rel_idx]
+
+    splits_payload = {}
+    strat_summary = {"seed": seed, "splits": {}}
+    for split_name, idxs in [("train", train_idx), ("valid", val_idx), ("test", test_idx)]:
+        entries = []
+        box_counts = Counter()
+        img_counts = Counter()
+        for i in sorted(idxs.tolist()):
+            img_rel, lbl_rel, _, cls_arr = all_items[i]
+            entries.append({"image_rel": img_rel, "label_rel": lbl_rel})
+            for c in cls_arr:
+                box_counts[CLASS_ID_TO_NAME[int(c)]] += 1
+            for c in set(cls_arr.tolist()):
+                img_counts[CLASS_ID_TO_NAME[int(c)]] += 1
+        splits_payload[split_name] = entries
+        strat_summary["splits"][split_name] = {
+            "num_images": len(entries),
+            "total_boxes": int(sum(box_counts.values())),
+            "boxes_per_class": {name: int(box_counts[name]) for name in CLASS_NAMES},
+            "images_per_class": {name: int(img_counts[name]) for name in CLASS_NAMES},
+        }
+
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        json.dumps({"seed": seed, "splits": splits_payload}, indent=2),
+        encoding="utf-8",
+    )
+    (METRICS_DIR / "stratified_split_summary.json").write_text(
+        json.dumps(strat_summary, indent=2),
+        encoding="utf-8",
+    )
+    plot_class_balance(strat_summary, FIGURES_DIR / "class_balance_stratified.png")
+    return strat_summary
+
+
 def audit_dataset(dataset_dir: Path, save_outputs: bool = True) -> Dict[str, object]:
     """Run full integrity, class-balance, and duplicate checks across all splits."""
     ensure_output_dirs()
