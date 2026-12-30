@@ -12,17 +12,9 @@ Follow this exact sequence during your presentation slot:
 ## 2️⃣ Demo Video *(You are recording this yourself)*
 - Show uploading an unseen image, live bounding boxes, confidence/IoU sliders, per-class counts, recycling guidance table, and briefly demonstrate the Live Camera tab and Recycling Rules tab.
 
-## 3️⃣ Live App Link (Streamlit Community Cloud — 2-minute deploy)
-1. Go to **https://share.streamlit.io/** and sign in with GitHub (`HusnainQasid`).
-2. Click **Create app → Deploy a public app from GitHub**.
-3. Fill in:
-   - **Repository:** `HusnainQasid/Smart-Garbage-Detection-System`
-   - **Branch:** `main`
-   - **Main file path:** `app/streamlit_app.py`
-4. Click **Deploy!** (The repo already includes `models/variant_b_yolov8s.pt` and `requirements.txt`, so it runs immediately with zero training.)
-5. Copy the generated `https://*.streamlit.app` URL and paste it onto **Slide 8** of your PPTX.
-
-*(Note: If Streamlit Cloud raises an OpenCV `libGL.so.1` error during deployment, add a `packages.txt` file containing `libgl1` and `libglib2.0-0` to the repo root, or replace `opencv-python` with `opencv-python-headless`.)*
+## 3️⃣ Live App Link
+- **Live Streamlit App:** https://smart-garbage-detection-system-edw5sgqjjdztugum7xirmp.streamlit.app/
+- Deployed from `HusnainQasid/Smart-Garbage-Detection-System` (`main` → `app/streamlit_app.py`) on Streamlit Community Cloud.
 
 ## 4️⃣ GitHub Link (Final, with Release Tag `v1.0`)
 - **Repository:** https://github.com/HusnainQasid/Smart-Garbage-Detection-System
